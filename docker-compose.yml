@@ -1,0 +1,42 @@
+# Полный стек: PostgreSQL + API + фронтенд. Запуск: docker compose up --build → http://localhost:8080
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-orders}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    environment:
+      DATABASE_URL: postgres://orders:${POSTGRES_PASSWORD:-orders}@db:5432/orders
+      ADMIN_KEY: ${ADMIN_KEY:-change-me}
+      SEED_DEMO: "1"
+      DEMO_TOKEN: ${DEMO_TOKEN:-demo-853933-buyer-link}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      args:
+        VITE_API_BASE: /api
+    ports:
+      - "8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:
