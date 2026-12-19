@@ -64,6 +64,8 @@ h1 { font-size: 28px; line-height: 1.2; }
 .col-side { position: sticky; top: 16px; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.state-card { margin: 40px auto; max-width: 560px; text-align: center; }
+.state-card h1 { font-size: 20px; margin: 0 0 8px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .card-head .card-title { margin: 0; }
 .card-title { font-size: 18px; margin-bottom: 14px; }
