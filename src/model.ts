@@ -17,13 +17,13 @@ export interface OrderItem {
 
 export interface Order {
   number: string
-  paymentStatus: string
   processedCount: number
   totalCount: number
   currency: string
   totalKopecks: number
   payer: { name: string; inn: string; kpp: string; address: string; email: string; note: string }
-  invoice: { number: string; filename: string; note: string }
+  /** null, пока счёт не выставлен (в ответе API). */
+  invoice: { number: string; filename: string; note: string } | null
   items: OrderItem[]
 }
 
@@ -125,6 +125,21 @@ export const DEFAULT_SCENARIO = 'matching'
 
 export function findScenario(id: string | null): Scenario {
   return SCENARIOS.find((s) => s.id === id) ?? SCENARIOS.find((s) => s.id === DEFAULT_SCENARIO)!
+}
+
+/** Состояние из API → то же представление, что у демо-сценариев. */
+export function scenarioFor(stage: Stage, payment: PaymentStatus): Scenario {
+  const known = SCENARIOS.find((s) => s.stage === stage && s.payment === payment)
+  if (known) return known
+  const st = STAGES.find((s) => s.id === stage)!
+  const pay = payment === 'awaiting'
+  return {
+    id: `${stage}:${payment}`,
+    label: st.title,
+    stage,
+    payment,
+    action: { required: pay, title: pay ? 'Оплатите счёт' : st.title, text: st.hint },
+  }
 }
 
 export function stageIndex(stage: Stage): number {

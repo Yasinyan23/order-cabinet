@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findScenario, formatRub, order, plural, SCENARIOS, STAGES, summarize, visibleItems } from './model'
+import { findScenario, formatRub, order, plural, scenarioFor, SCENARIOS, STAGES, summarize, visibleItems } from './model'
 
 describe('учебные данные', () => {
   it('сумма каждой позиции = количество × цена', () => {
@@ -46,5 +46,17 @@ describe('форматирование', () => {
     expect(plural(3, 'позиция', 'позиции', 'позиций')).toBe('позиции')
     expect(plural(11, 'позиция', 'позиции', 'позиций')).toBe('позиций')
     expect(plural(22, 'позиция', 'позиции', 'позиций')).toBe('позиции')
+  })
+})
+
+describe('scenarioFor', () => {
+  it('известное сочетание статусов даёт тот же сценарий, что в демо', () => {
+    expect(scenarioFor('matching', 'awaiting').id).toBe('matching')
+    expect(scenarioFor('assembling', 'paid').id).toBe('assembling')
+  })
+  it('незнакомое сочетание не ломает страницу и просит оплату, если счёт ждёт', () => {
+    const s = scenarioFor('offer', 'awaiting')
+    expect(s.stage).toBe('offer')
+    expect(s.action.required).toBe(true)
   })
 })
