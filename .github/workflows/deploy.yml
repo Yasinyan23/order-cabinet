@@ -12,11 +12,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  web:
+    name: Фронтенд — тесты и сборка
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,9 +34,56 @@ jobs:
         with:
           path: dist
 
+  api:
+    name: API — типы и тесты на PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+        env:
+          DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+
+  stack:
+    name: docker compose — смоук всего стека
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --wait
+      - name: Страница, заявка, счёт и запрет перехода через nginx
+        run: |
+          set -euo pipefail
+          B=http://localhost:8080; T=demo-853933-buyer-link
+          curl -fsS "$B/" | grep -q 'Заявка'
+          curl -fsS "$B/api/orders/853933?token=$T" | grep -q '"totalKopecks":13178600'
+          curl -fsS -o invoice.pdf -w '%{content_type}\n' "$B/api/orders/853933/invoice?token=$T" | grep -q application/pdf
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/orders/853933?token=wrong-token")" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'x-admin-key: change-me' \
+            -d '{"axis":"stage","to":"shipped"}' "$B/api/admin/orders/853933/transitions")" = 409
+      - if: failure()
+        run: docker compose logs
+
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [web, api, stack]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
